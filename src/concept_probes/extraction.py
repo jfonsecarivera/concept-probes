@@ -95,7 +95,10 @@ class ActivationExtractor:
             ).to(self.model.device)
             outputs = self.model(**encoded, output_hidden_states=True)
             mask = encoded["attention_mask"].unsqueeze(-1)
-            final_idx = encoded["attention_mask"].sum(1) - 1
+            # position of the last non-padding token; correct for both right-
+            # and left-padded batches (Gemma and Llama 3 tokenizers pad left)
+            positions = torch.arange(mask.shape[1], device=mask.device)
+            final_idx = (encoded["attention_mask"] * positions).argmax(1)
             for layer in self.layers:
                 # pool in float32: bf16 accumulation is too lossy for probes
                 hidden = outputs.hidden_states[layer].float()  # (batch, seq, hidden)
